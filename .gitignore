@@ -3,3 +3,4 @@
 /visualization/media
 *__pycache__/
 /visualization/stills
+/visualization/bmssp_replay*.json
