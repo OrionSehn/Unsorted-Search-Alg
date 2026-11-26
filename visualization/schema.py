@@ -14,8 +14,13 @@ Frame structure:
   "graph_state": { ... },     # node/edge state overrides
   "heap_state": { ... },      # current binary-heap contents (Dijkstra)
   "block_state": { ... },     # current block structure D (BMSSP), or null
-  "call_stack": ["..."]       # running calls, outermost first (BMSSP)
+  "call_stack": ["..."],      # running calls, outermost first (BMSSP)
+  "proven": { ... }           # on a call's return frame: the bound it proved (BMSSP)
 }
+
+A BMSSP replay may also have a top-level "geometry": {"source": id,
+"cost_per_unit": c} when node positions are to scale (edge weight ~ length):
+a cost c' is then a circle of radius c' / c position units around the source.
 
 A frame uses heap_state (Dijkstra) or block_state (BMSSP); both are optional,
 so replays written before block_state existed still load unchanged.
@@ -225,6 +230,35 @@ class BlockStructureState:
 
 
 # ---------------------------------------------------------------------------
+# Proven bound (BMSSP)
+# A call BMSSP(l, B, S) returns (B', U): every node that depends on S with a
+# key below B' is complete, and those nodes are U.
+# ---------------------------------------------------------------------------
+
+@dataclass
+class ProvenBound:
+    level: int                     # 0 = BaseCase
+    bound: str                     # B', display text
+    bound_cost: Optional[float]    # B''s cost; None = infinity
+    given_bound: str = ""          # the B the call was given
+    given_bound_cost: Optional[float] = None
+    start_nodes: list[str] = field(default_factory=list)   # S
+    nodes: list[str] = field(default_factory=list)         # U
+
+    @staticmethod
+    def from_dict(d: dict) -> "ProvenBound":
+        return ProvenBound(
+            level=d["level"],
+            bound=d.get("bound", ""),
+            bound_cost=d.get("bound_cost"),
+            given_bound=d.get("given_bound", ""),
+            given_bound_cost=d.get("given_bound_cost"),
+            start_nodes=list(d.get("start_nodes", [])),
+            nodes=list(d.get("nodes", [])),
+        )
+
+
+# ---------------------------------------------------------------------------
 # Animation frame
 # ---------------------------------------------------------------------------
 
@@ -235,6 +269,7 @@ class AnimFrame:
     heap_state: HeapState = field(default_factory=lambda: HeapState(nodes=[]))
     block_state: Optional[BlockStructureState] = None
     call_stack: list[str] = field(default_factory=list)
+    proven: Optional[ProvenBound] = None
 
     @staticmethod
     def from_dict(d: dict) -> "AnimFrame":
@@ -244,6 +279,7 @@ class AnimFrame:
             heap_state=HeapState.from_dict(d.get("heap_state") or {"nodes": []}),
             block_state=BlockStructureState.from_dict(d["block_state"]) if d.get("block_state") else None,
             call_stack=list(d.get("call_stack", [])),
+            proven=ProvenBound.from_dict(d["proven"]) if d.get("proven") else None,
         )
 
 
@@ -256,6 +292,7 @@ class AlgorithmReplay:
     graph: GraphDef
     frames: list[AnimFrame]
     algorithm: str = "dijkstra"
+    geometry: Optional[dict] = None   # {"source": id, "cost_per_unit": c}, see top
 
     @staticmethod
     def load(path: str) -> "AlgorithmReplay":
@@ -265,4 +302,5 @@ class AlgorithmReplay:
             graph=GraphDef.from_dict(raw["graph"]),
             frames=[AnimFrame.from_dict(fr) for fr in raw["frames"]],
             algorithm=raw.get("algorithm", "dijkstra"),
+            geometry=raw.get("geometry"),
         )

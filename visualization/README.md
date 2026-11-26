@@ -44,6 +44,23 @@ $env:BMSSP_REPLAY="bmssp_replay_large.json"; manim -pql -o BMSSPSceneLarge bmssp
 $env:BMSSP_STILL_FRAME=50; manim -s -qm bmssp_scene.py BMSSPStill
 ```
 
+### Geometric BMSSP (graph only, bounds highlighted)
+
+A 241-node graph on a jittered triangular lattice, source in the centre, edge
+weight = length, so a node's cost is roughly its distance from the source. The
+scene drops the D panel and shows the graph full screen. When a call at level 1
+or above returns (B', U), the nodes of U get a ring in that level's colour, and
+level-2+ bounds are listed along the bottom. Complete nodes alternate between
+two shades by the level-2 call that finished them, so each level-2 bound shows
+up as a band. (n is kept just under 256: from 256 on, k = 2 and levels 2 and 3
+each finish in one step.)
+
+```powershell
+python make_bmssp_replay.py --geometric          # -> bmssp_replay_geometric.json, prints the proven bounds
+manim -pql bmssp_geo_scene.py BMSSPGeoScene      # ~5 min of video
+$env:BMSSP_STILL_FRAME=495; manim -s -qm bmssp_geo_scene.py BMSSPGeoStill
+```
+
 To record your own graph, pass a path to `bmssp_shortest_paths` in
 `../unsorted_search.py`:
 
@@ -71,7 +88,8 @@ chip `node:cost`; *just added* chips are highlighted and *outdated copies*
 | `sample_graph.json` | 6-node directed graph + full Dijkstra replay |
 | `block_heap_viz.py` | `BlockHeapViz` — BMSSP's block structure D |
 | `bmssp_scene.py` | `BMSSPScene` (and `BMSSPStill` for single frames) |
-| `make_bmssp_replay.py` | Records BMSSP on a 13-node sample graph → `bmssp_replay.json`, or a 26-node one with `--large` → `bmssp_replay_large.json` |
+| `make_bmssp_replay.py` | Records BMSSP on a 13-node sample graph → `bmssp_replay.json`, a 26-node one with `--large` → `bmssp_replay_large.json`, or a 241-node geometric one with `--geometric` → `bmssp_replay_geometric.json` |
+| `bmssp_geo_scene.py` | `BMSSPGeoScene` / `BMSSPGeoStill`: full-screen graph, proven bounds highlighted |
 | `../bmssp_recorder.py` | Turns a BMSSP run into replay frames (used by `unsorted_search.py`) |
 
 ## JSON schema
@@ -115,10 +133,16 @@ All optional, so Dijkstra replays load unchanged:
         "prepend_blocks": [ BLOCK, ... ],   // D0, smallest first
         "heap_blocks":    [ BLOCK, ... ],   // heap order: children of i are 2i+1, 2i+2
         "b_block": BLOCK                    // bound B, largest values
+      },
+      "proven": {                       // only on a call's return frame
+        "level": 2, "bound": "49 (191)", "bound_cost": 49,   // B'; cost null = ∞
+        "given_bound": "∞", "given_bound_cost": null,         // the B it was given
+        "start_nodes": ["0"], "nodes": ["0", "12", ...]       // S and U
       }
     }
-  ]
-}
+  ],
+  "geometry": { "source": "0", "cost_per_unit": 91.8 }   // optional: positions to scale,
+}                                                        // cost c = radius c / cost_per_unit
 // BLOCK = { "id": "...", "bound": "4 (D)",
 //           "items": [{ "id": "D@4#2", "label": "D:4", "priority": 4,
 //                       "stale": false, "highlight": true }] }

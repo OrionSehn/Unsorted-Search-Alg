@@ -45,6 +45,12 @@ def format_bound(bound):
     return format_number(bound)
 
 
+def bound_cost(bound):
+    '''The cost part of a bound (B,) / (cost, hops, node) / B; None for infinity (JSON has no inf).'''
+    cost = bound[0] if isinstance(bound, tuple) else bound
+    return None if cost == float('inf') else cost
+
+
 def format_nodes(nodes, limit=6):
     names = sorted(str(n) for n in nodes)
     if not names:
@@ -91,7 +97,7 @@ class BMSSPRecorder:
         self.call_stack[-1]['structure_id'] = self._next_structure_id
         self._next_structure_id += 1
 
-    def exit_call(self, level, start_nodes, bound_B_prime, resolved_U):
+    def exit_call(self, level, start_nodes, bound_B, bound_B_prime, resolved_U):
         self.complete |= set(resolved_U)
         self.active = set(resolved_U)
         if level == 0:
@@ -100,7 +106,18 @@ class BMSSPRecorder:
         else:
             description = (f"return from level {level}: "
                            f"B' = {format_bound(bound_B_prime)}, |U| = {len(resolved_U)}")
-        self.frame(description)
+        # the bound this call proved: every node that depends on S and has a key
+        # below B' is complete (and is in U)
+        proven = {
+            'level': level,
+            'bound': format_bound(bound_B_prime),
+            'bound_cost': bound_cost(bound_B_prime),
+            'given_bound': format_bound(bound_B),
+            'given_bound_cost': bound_cost(bound_B),
+            'start_nodes': sorted(str(n) for n in start_nodes),
+            'nodes': sorted(str(n) for n in resolved_U),
+        }
+        self.frame(description, proven=proven)
         self.call_stack.pop()
         self.active = set()
 
@@ -108,15 +125,18 @@ class BMSSPRecorder:
     # Frames
     # ------------------------------------------------------------------
 
-    def frame(self, description, active=None):
+    def frame(self, description, active=None, proven=None):
         if active is not None:
             self.active = set(active)
-        self.frames.append({
+        frame = {
             'description': description,
             'call_stack': [entry['label'] for entry in self.call_stack],
             'graph_state': self._graph_state(),
             'block_state': self._block_state(),
-        })
+        }
+        if proven is not None:
+            frame['proven'] = proven
+        self.frames.append(frame)
         self.relaxed_edges = []
 
     def _graph_state(self):

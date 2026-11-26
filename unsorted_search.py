@@ -181,7 +181,7 @@ def bmssp(level_l, bound_B, closed_S, bmssp_ws: bmssp_workspace):
     bound_B_prime = min(last_bound_B_prime, bound)
     resolved_below_bound_U |= {node for node in encountered_nodes_W if ws.key(node) < bound_B_prime}
     if ws.recorder:
-        ws.recorder.exit_call(level_l, closed_S, bound_B_prime, resolved_below_bound_U)
+        ws.recorder.exit_call(level_l, closed_S, bound_B, bound_B_prime, resolved_below_bound_U)
     return bound_B_prime, resolved_below_bound_U
 
 
@@ -372,7 +372,7 @@ def base_case(bound_B, closed_S, bmssp_ws: bmssp_workspace) -> tuple[float, set]
         result = (new_bound, {node for node in settled if bmssp_ws.key(node) < new_bound})
 
     if bmssp_ws.recorder:
-        bmssp_ws.recorder.exit_call(0, closed_S, *result)
+        bmssp_ws.recorder.exit_call(0, closed_S, bound_B, *result)
     return result
 
 # ---------------------------------------------------------------------------
